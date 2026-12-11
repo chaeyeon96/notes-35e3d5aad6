@@ -19,16 +19,20 @@ test('stale homepage stops before downloading images', async () => {
 
 test('after probes match, only failed ciphertext is retried', async () => {
   const counts = new Map();
+  const imageUrls = new Set();
   const result = await verifyLive(expected, {
     fetchFile: async url => {
-      const count = (counts.get(url) || 0) + 1;
-      counts.set(url, count);
+      const file = new URL(url).pathname;
+      const count = (counts.get(file) || 0) + 1;
+      counts.set(file, count);
+      if (file.endsWith('image.bin')) imageUrls.add(url);
       return new Response(url.includes('image.bin') && count === 1 ? 'old bytes' : current);
     },
     wait: async () => {}, log() {},
   });
   assert.equal(result.files, 4);
   assert.equal(result.bytes, current.length * 4);
+  assert.equal(imageUrls.size, 2);
   for (const [url, count] of counts) assert.equal(count, url.includes('image.bin') ? 2 : 1);
 });
 

@@ -12,20 +12,21 @@ export async function verifyLive(expected, {
   wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
   now = Date.now,
   log = console.log,
-  probeTimeout = 120000,
+  probeTimeout = 7 * 60 * 1000,
   timeout = 600000,
   previousFiles = null,
 } = {}) {
   const query = '?deployment=' + encodeURIComponent(process.env.GITHUB_RUN_ID || 'verification');
   let checked = 0, bytes = 0;
-  async function compare(items) {
+  async function compare(items, attempt) {
     const failed = [];
+    const cacheKey = attempt ? query + '&retry=' + attempt : query;
     let next = 0;
     await Promise.all(Array.from({length: 6}, async () => {
       while (next < items.length) {
         const item = items[next++];
         try {
-          const response = await fetchFile(base + item.rel + query, {cache: 'no-store', signal: AbortSignal.timeout(12000)});
+          const response = await fetchFile(base + item.rel + cacheKey, {cache: 'no-store', signal: AbortSignal.timeout(12000)});
           if (!response.ok) throw Error('HTTP ' + response.status);
           const data = Buffer.from(await response.arrayBuffer());
           if (hash(data) !== item.sha) throw Error('SHA256 mismatch');
@@ -40,9 +41,10 @@ export async function verifyLive(expected, {
   }
   async function retry(items, duration, label) {
     let pending = items;
+    let attempt = 0;
     const deadline = now() + duration;
     do {
-      pending = await compare(pending);
+      pending = await compare(pending, attempt++);
       if (!pending.length) return;
       log(label + ': ' + pending.length + ' pending; ' + pending.slice(0, 3).map(x => x.rel + ' (' + x.reason + ')').join(', '));
       if (now() >= deadline) break;
