@@ -1,12 +1,13 @@
 import hashlib,os,pathlib,re,tarfile
+MAX_BUNDLE_BYTES = 420_000_000
 src=pathlib.Path('transfer/site.tar'); expected=os.environ['BUNDLE_SHA256']
 assert re.fullmatch('[a-f0-9]{64}',expected)
-assert src.is_file() and src.stat().st_size<350_000_000
+assert src.is_file() and src.stat().st_size <= MAX_BUNDLE_BYTES
 assert hashlib.sha256(src.read_bytes()).hexdigest()==expected
 out=pathlib.Path('encrypted-site');out.mkdir()
 with tarfile.open(src) as tf:
     entries=tf.getmembers();assert len(entries)<10000
-    assert sum(m.size for m in entries)<350_000_000
+    assert sum(m.size for m in entries) <= MAX_BUNDLE_BYTES
     for m in entries:
         p=pathlib.PurePosixPath(m.name)
         assert not p.is_absolute() and '..' not in p.parts
